@@ -12,6 +12,39 @@ import Combine
 import CoreGraphics
 import Foundation
 
+/// Encapsulates the ctrl+option shortcut logic — detects press and release
+/// transitions from raw CGEvent flags and publishes them as typed transitions.
+enum BuddyPushToTalkShortcut {
+    enum ShortcutTransition {
+        case pressed
+        case released
+        case none
+    }
+
+    /// The modifier flags that together constitute the push-to-talk shortcut.
+    private static let requiredModifiers: CGEventFlags = [.maskControl, .maskAlternate]
+
+    static func shortcutTransition(
+        for eventType: CGEventType,
+        keyCode: UInt16,
+        modifierFlagsRawValue: UInt64,
+        wasShortcutPreviouslyPressed: Bool
+    ) -> ShortcutTransition {
+        // Only modifier-key change events are relevant for a ctrl+option shortcut
+        guard eventType == .flagsChanged else { return .none }
+
+        let flags = CGEventFlags(rawValue: modifierFlagsRawValue)
+        let isShortcutCurrentlyPressed = flags.contains(requiredModifiers)
+
+        if isShortcutCurrentlyPressed && !wasShortcutPreviouslyPressed {
+            return .pressed
+        } else if !isShortcutCurrentlyPressed && wasShortcutPreviouslyPressed {
+            return .released
+        }
+        return .none
+    }
+}
+
 final class GlobalPushToTalkShortcutMonitor: ObservableObject {
     let shortcutTransitionPublisher = PassthroughSubject<BuddyPushToTalkShortcut.ShortcutTransition, Never>()
 
